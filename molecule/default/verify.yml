@@ -1,0 +1,63 @@
+---
+# Generic verify playbook. Extend with role-specific assertions.
+# Runs as part of `molecule test` after converge + idempotence.
+- name: Verify role under test
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Verify | Display role under test
+      ansible.builtin.debug:
+        var: role_under_test
+
+    # NOTE: verify.yml does not see role defaults — the expected version
+    # below mirrors defaults/main.yml python_version; update both together.
+
+    - name: Verify | Collect python3 version on PATH
+      ansible.builtin.command: python3 --version
+      changed_when: false
+      register: py3_version
+
+    - name: Verify | Assert python3 version on PATH
+      ansible.builtin.assert:
+        that:
+          - "'3.15.3' in py3_version.stdout"
+        fail_msg: "python3 --version reported {{ py3_version.stdout }}, expected 3.15.3"
+
+    - name: Verify | Probe source-built binary directly
+      ansible.builtin.command: /usr/local/bin/python3 --version
+      changed_when: false
+      register: py3_bin_version
+
+    - name: Verify | Assert source-built binary version
+      ansible.builtin.assert:
+        that:
+          - "'3.15.3' in py3_bin_version.stdout"
+        fail_msg: "/usr/local/bin/python3 reported {{ py3_bin_version.stdout }}, expected 3.15.3"
+
+    - name: Verify | Run code through the built interpreter
+      ansible.builtin.command: >-
+        python3 -c 'import sys, json, ssl; print("%d.%d.%d" % sys.version_info[:3])'
+      changed_when: false
+      register: py3_runtime
+
+    - name: Verify | Assert runtime version and stdlib imports
+      ansible.builtin.assert:
+        that:
+          - py3_runtime.stdout | trim == '3.15.3'
+        fail_msg: "runtime check returned {{ py3_runtime.stdout | trim }}, expected 3.15.3"
+
+    - name: Verify | Check pip is available
+      ansible.builtin.command: python3 -m pip --version
+      changed_when: false
+      register: py3_pip
+
+    - name: Verify | Assert pip works
+      ansible.builtin.assert:
+        that:
+          - py3_pip.rc == 0
+        fail_msg: "python3 -m pip failed — pip missing from the build"
+
+    # NOTE: run privileged checks with become (already set on this play)
+    # and use absolute binary paths (/usr/sbin/...) — the vagrant user's
+    # PATH does not include sbin directories.

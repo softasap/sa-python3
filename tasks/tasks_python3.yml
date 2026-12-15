@@ -1,14 +1,14 @@
---- #1.8.0
+--- # 1.9.0
 - name: Python3 | Check is installed
-  command: "python3 --version"
+  ansible.builtin.command: "python3 --version"
   register: py3_version
   ignore_errors: true
-  changed_when: False
+  changed_when: false
   tags:
     - python3
 
 - name: Set python version
-  set_fact:
+  ansible.builtin.set_fact:
     detected_python_version: "{{ py3_version.stdout }}"
   failed_when: not py3_version.stdout.index(python_version)
   ignore_errors: true
@@ -17,13 +17,13 @@
     - python3
 
 - name: Python3 | install dependencies
-  apt:
+  ansible.builtin.apt:
     pkg:
       - make
       - build-essential
       - libffi-dev
       - zlib1g-dev
-      - libreadline-gplv2-dev
+      - libreadline-dev
       - libncursesw5-dev
       - libssl-dev
       - libsqlite3-dev
@@ -35,68 +35,96 @@
   retries: 3
   register: result
   until: result is not failed
-  when: py3_installed  is failed and ansible_distribution in ["Ubuntu"]
-  become: yes
+  when: py3_installed is failed and ansible_os_family == "Debian"
+  become: true
   tags:
     - python3
 
-- name: Python3 | install dependencies
-  apt:
+- name: Python3 | install dependencies redhat
+  ansible.builtin.apt:
     pkg:
-      - "gcc"
-      - "glibc"
-      - "glibc-common"
-      - "gd"
-      - "gd-devel"
-      - "zlib-devel"
+      - gcc
+      - glibc
+      - glibc-common
+      - gd
+      - gd-devel
+      - zlib-devel
     state: present
   retries: 3
   register: result
   until: result is not failed
-  become: yes
-  when: py3_installed  is failed and ansible_distribution in ["Redhat", "CentOS"]
+  become: true
+  when: py3_installed is failed and ansible_distribution in ["Redhat", "CentOS"]
+  tags:
+    - python3
+
+- name: Python3 | install dependencies alpine
+  community.general.apk:
+    name:
+      - build-base
+      - linux-headers
+      - zlib-dev
+      - libffi-dev
+      - openssl-dev
+      - readline-dev
+      - ncurses-dev
+      - sqlite-dev
+      - bzip2-dev
+      - gdbm-dev
+      - tk-dev
+    state: present
+    update_cache: true
+  retries: 3
+  register: result
+  until: result is not failed
+  become: true
+  when: py3_installed is failed and ansible_os_family == "Alpine"
   tags:
     - python3
 
 - name: Python3 | Download distribution
-  get_url:
+  ansible.builtin.get_url:
     url: "https://www.python.org/ftp/python/{{ python_version }}/Python-{{ python_version }}.tgz"
     dest: /tmp/Python-{{ python_version }}.tgz
-  when: py3_installed  is failed
+    mode: "0644"
+  when: py3_installed is failed
   tags:
     - python3
 
 - name: Python3 | Unpack distribution
-  unarchive:
+  ansible.builtin.unarchive:
     src: /tmp/Python-{{ python_version }}.tgz
     dest: /tmp
-    remote_src: yes
-  when: py3_installed  is failed
+    remote_src: true
+  when: py3_installed is failed
   tags:
     - python3
 
 - name: Python3 | Configure for install
-  command: "./configure"
+  ansible.builtin.command: "./configure"
   args:
     chdir: "/tmp/Python-{{ python_version }}"
-  when: py3_installed  is failed
+  changed_when: true
+  when: py3_installed is failed
   tags:
     - python3
 
 - name: Python3 | make
-  command: "make"
+  ansible.builtin.command: "make"
   args:
     chdir: "/tmp/Python-{{ python_version }}"
-  when: py3_installed  is failed
-  become: yes
+  changed_when: true
+  when: py3_installed is failed
+  become: true
   tags:
     - python3
 
 - name: Python3 | make install
-  command: "make install"
+  ansible.builtin.command: "make install"
   args:
     chdir: "/tmp/Python-{{ python_version }}"
-  when: py3_installed  is failed
-  become: yes
+  changed_when: true
+  when: py3_installed is failed
+  become: true
   tags:
     - python3

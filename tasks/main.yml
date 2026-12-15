@@ -1,3 +1,4 @@
 ---
 # tasks file for sa_python3
-  - include_tasks: tasks_python3.yml
+- name: Python3 | Apply main task flow
+  ansible.builtin.include_tasks: tasks_python3.yml

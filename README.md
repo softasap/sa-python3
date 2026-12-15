@@ -2,7 +2,6 @@ sa_python3
 ==========
 
 [![Build Status](https://github.com/softasap/sa-python3/workflows/CI/badge.svg?event=push)](https://github.com/softasap/sa-python3/actions?query=workflow%3ACI)
-[![Build Status](https://travis-ci.org/softasap/sa-python3.svg?branch=master)](https://travis-ci.org/softasap/sa-python3)
 
 installs python3 and updates pip3 to the specified {{ python_version }}
 
@@ -14,7 +13,7 @@ Simple
   roles:
     - {
         role: "sa_python3",
-        python_version: "3.6.4"
+        python_version: "3.15.3"
       }
 ```
 
@@ -24,7 +23,7 @@ Advanced:
   roles:
     - {
         role: "sa_python3",
-        python_version: "3.6.4"
+        python_version: "3.15.3"
       }
 ```
 
