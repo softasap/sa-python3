@@ -1,0 +1,48 @@
+---
+# Verify playbook for the docker scenario (what CI runs).
+# The docker scenario uses the NATIVE system python (converge pins
+# python_version to the image's python3, so no source build runs — CI speed).
+# Assertions are therefore version-agnostic: python3 present and functional.
+# Source-build + exact-version validation lives in the default (libvirt)
+# scenario's verify.yml.
+# No systemd-dependent checks — containers may lack systemd as PID 1.
+- name: Verify role under test (docker)
+  hosts: all
+  gather_facts: true
+  become: true
+  tasks:
+    - name: Verify | Display role under test
+      ansible.builtin.debug:
+        var: role_under_test
+
+    - name: Verify | Collect native python3 version
+      ansible.builtin.command: python3 --version
+      changed_when: false
+      register: py3_version
+
+    - name: Verify | Assert python3 present and functional
+      ansible.builtin.assert:
+        that:
+          - py3_version.rc == 0
+          - "'Python 3.' in py3_version.stdout"
+        fail_msg: "native python3 missing or broken: {{ py3_version.stdout }}"
+
+    - name: Verify | Run code through the interpreter
+      ansible.builtin.command: >-
+        python3 -c 'import sys, json, ssl; print("%d.%d.%d" % sys.version_info[:3])'
+      changed_when: false
+      register: py3_runtime
+
+    - name: Verify | Assert runtime works with stdlib imports
+      ansible.builtin.assert:
+        that:
+          - py3_runtime.rc == 0
+        fail_msg: "python3 runtime check failed: {{ py3_runtime.stderr }}"
+
+    - name: Verify | Report verified python
+      ansible.builtin.debug:
+        msg: "docker scenario verified native python3: {{ py3_version.stdout | trim }}"
+
+    # NOTE: run privileged checks with become (already set on this play)
+    # and use absolute binary paths (/usr/sbin/...) — the container
+    # user's PATH may not include sbin directories.
